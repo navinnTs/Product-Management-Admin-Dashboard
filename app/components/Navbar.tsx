@@ -1,114 +1,222 @@
 
-"use client"
+"use client";
 
-import { useState } from "react"
-import Link from "next/link"
-import { ShoppingBag, Menu, X } from "lucide-react"
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 
 const navLinks = [
-    { name: "Overview", href: "/" },
-    { name: "Products", href: "/products" },
-    { name: "Categories", href: "/categories" },
-    { name: "Users", href: "/users" },
-    { name: "Orders", href: "/orders" },
-]
+  { name: "Home", href: "/" },
+  { name: "Products", href: "/products" },
+  { name: "Categories", href: "/categories" },
+];
+
+type User = {
+  id: string;
+  role: "admin" | "user";
+};
 
 export default function Navbar() {
-    const [isOpen, setIsOpen] = useState(false)
+  const pathname = usePathname();
+  const router = useRouter();
 
-    return (
-        <nav className="relative z-50 w-full border-b border-slate-200 bg-white">
-            <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+  const [isOpen, setIsOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-                {/* Logo */}
-                <Link
-                    href="/"
-                    className="flex items-center gap-2"
+  const checkAuth = useCallback(async () => {
+    try {
+      const response = await fetch("/api/profile", {
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setUser(data.user);
+      } else {
+        setUser(null);
+      }
+    } catch (error) {
+      console.error("Authentication check failed:", error);
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Check authentication when Navbar mounts.
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  // Recheck authentication whenever the route changes.
+  useEffect(() => {
+    checkAuth();
+  }, [pathname, checkAuth]);
+
+  async function handleLogout() {
+    try {
+      setIsLoggingOut(true);
+
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Logout failed");
+      }
+
+      setUser(null);
+      setIsOpen(false);
+
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Logout failed:", error);
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
+
+  return (
+    <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white">
+      <nav className="mx-auto flex h-18 max-w-7xl items-center justify-between px-6">
+        <Link
+          href="/"
+          className="text-2xl font-black tracking-tight"
+        >
+          MiniMart<span className="text-neutral-400">.</span>
+        </Link>
+
+        {/* Desktop navigation */}
+        <div className="hidden items-center gap-8 md:flex">
+          {navLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`text-sm font-medium transition ${
+                pathname === link.href
+                  ? "text-black"
+                  : "text-neutral-500 hover:text-black"
+              }`}
+            >
+              {link.name}
+            </Link>
+          ))}
+
+          {!isLoading && (
+            <>
+              {user ? (
+                <>
+                  {user.role === "admin" && (
+                    <Link
+                      href="/dashboard"
+                      className="text-sm font-medium"
+                    >
+                      Dashboard
+                    </Link>
+                  )}
+
+                  <button
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="text-sm font-medium text-red-600 hover:text-red-800 disabled:opacity-50"
+                  >
+                    {isLoggingOut ? "Logging out..." : "Logout"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="text-sm font-medium"
+                  >
+                    Login
+                  </Link>
+
+                  <Link
+                    href="/signup"
+                    className="rounded-lg bg-black px-5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Mobile menu button */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="text-2xl md:hidden"
+          aria-label="Toggle menu"
+          aria-expanded={isOpen}
+        >
+          {isOpen ? "×" : "☰"}
+        </button>
+      </nav>
+
+      {/* Mobile navigation */}
+      {isOpen && (
+        <div className="flex flex-col gap-5 border-t border-neutral-200 bg-white px-6 py-6 md:hidden">
+          {navLinks.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={() => setIsOpen(false)}
+              className="text-sm font-medium"
+            >
+              {link.name}
+            </Link>
+          ))}
+
+          {!isLoading && (
+            <>
+              {user ? (
+                <>
+                  {user.role === "admin" && (
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setIsOpen(false)}
+                    >
+                      Dashboard
+                    </Link>
+                  )}
+
+                  <button
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="text-left text-red-600 disabled:opacity-50"
+                  >
+                    {isLoggingOut ? "Logging out..." : "Logout"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
                     onClick={() => setIsOpen(false)}
-                >
-                    <ShoppingBag className="" size={25} />
-                    <span className="text-xl font-bold tracking-tight">
-                        Mini<span className="">Mart</span>
-                    </span>
-                </Link>
+                  >
+                    Login
+                  </Link>
 
-                {/* Desktop Navigation */}
-                <div className="hidden items-center gap-7 lg:flex">
-                    {navLinks.map((link) => (
-                        <Link
-                            key={link.name}
-                            href={link.href}
-                            className="text-sm font-medium text-slate-600 transition hover:text-blue-600"
-                        >
-                            {link.name}
-                        </Link>
-                    ))}
-                </div>
-
-                {/* Desktop Auth Buttons */}
-                <div className="hidden items-center gap-3 lg:flex">
-                    <Link
-                        href="/login"
-                        className="rounded-lg px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-                    >
-                        Login
-                    </Link>
-
-                    <Link
-                        href="/signup"
-                        className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700"
-                    >
-                        Sign Up
-                    </Link>
-                </div>
-
-                {/* Mobile Menu Button */}
-                <button
-                    onClick={() => setIsOpen(!isOpen)}
-                    className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 lg:hidden"
-                    aria-label={isOpen ? "Close menu" : "Open menu"}
-                    aria-expanded={isOpen}
-                >
-                    {isOpen ? <X size={24} /> : <Menu size={24} />}
-                </button>
-            </div>
-
-            {/* Mobile Navigation */}
-            {isOpen && (
-                <div className="absolute left-0 top-full w-full border-b border-slate-200 bg-white px-6 py-6 shadow-lg lg:hidden">
-
-                    <div className="flex flex-col gap-5">
-                        {navLinks.map((link) => (
-                            <Link
-                                key={link.name}
-                                href={link.href}
-                                onClick={() => setIsOpen(false)}
-                                className="text-sm font-medium text-slate-700 transition hover:text-blue-600"
-                            >
-                                {link.name}
-                            </Link>
-                        ))}
-                    </div>
-
-                    <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-5">
-                        <Link
-                            href="/login"
-                            onClick={() => setIsOpen(false)}
-                            className="rounded-lg border border-slate-300 px-4 py-2.5 text-center text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                        >
-                            Login
-                        </Link>
-
-                        <Link
-                            href="/signup"
-                            onClick={() => setIsOpen(false)}
-                            className="rounded-lg bg-blue-600 px-4 py-2.5 text-center text-sm font-medium text-white transition hover:bg-blue-700"
-                        >
-                            Sign Up
-                        </Link>
-                    </div>
-                </div>
-            )}
-        </nav>
-    )
+                  <Link
+                    href="/signup"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </header>
+  );
 }

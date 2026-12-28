@@ -1,32 +1,68 @@
+
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 export default function Login() {
+  const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    // Wire this to your auth API / Server Action
-    console.log({ email, password });
-  }
+    setIsLoading(true);
 
-  function handleGoogleSignIn() {
-    // Wire this to your Google OAuth / NextAuth / Firebase handler
-    console.log("Google sign-in clicked");
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Login failed.");
+      }
+
+    toast.success("Login successful!");
+
+window.dispatchEvent(new Event("auth-changed"));
+
+router.replace(
+  data.user.role === "admin" ? "/dashboard" : "/"
+);
+
+router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong."
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#fafafa] px-4 py-12">
       <div className="w-full max-w-[440px] rounded-2xl bg-white px-8 py-10 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
+
         <h1 className="mb-8 text-center text-[32px] font-medium tracking-tight text-black">
           Login
         </h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Email field with notched label */}
+
+          {/* Email */}
           <div className="relative">
             <label
               htmlFor="email"
@@ -34,6 +70,7 @@ export default function Login() {
             >
               Email:
             </label>
+
             <input
               id="email"
               name="email"
@@ -47,7 +84,7 @@ export default function Login() {
             />
           </div>
 
-          {/* Password field with notched label */}
+          {/* Password */}
           <div className="relative">
             <label
               htmlFor="password"
@@ -55,6 +92,7 @@ export default function Login() {
             >
               Password:
             </label>
+
             <input
               id="password"
               name="password"
@@ -68,52 +106,27 @@ export default function Login() {
             />
           </div>
 
-          {/* Submit button */}
+          {/* Submit */}
           <button
             type="submit"
-            className="w-full rounded-lg bg-black py-3.5 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.99] cursor-pointer"
+            disabled={isLoading}
+            className="w-full cursor-pointer rounded-lg bg-black py-3.5 text-sm font-medium text-white transition hover:bg-zinc-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Login
+            {isLoading ? "Logging in..." : "Login"}
           </button>
+
         </form>
 
-        {/* Divider */}
-        <p className="my-6 text-center text-sm text-zinc-500">or</p>
-
-        {/* Google Sign-In button */}
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          className="flex w-full items-center justify-center gap-3 rounded-lg border border-zinc-200 bg-white py-3 text-sm font-medium text-black transition hover:bg-zinc-50 active:scale-[0.99] cursor-pointer"
-        >
-          <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-            />
-          </svg>
-          Sign in with Google
-        </button>
-
-        {/* Register link */}
         <p className="mt-8 text-center text-sm text-black">
-          Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-blue-600 hover:underline">
+          Dont have an account?{" "}
+          <Link
+            href="/signup"
+            className="text-blue-600 hover:underline"
+          >
             Register
           </Link>
         </p>
+
       </div>
     </main>
   );
